@@ -136,12 +136,12 @@ export class Planner {
       ${input('title', '제목', existing?.title, 'text', true)}
       ${event ? `<label>일정 유형<select name="type">${(this.admin ? Object.keys(categoryColor) : ['가족']).map(type => `<option ${existing?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select></label><label class="inline"><input type="checkbox" name="allDay" ${existing?.allDay ? 'checked' : ''}> 종일 일정</label>` : input('subject', '과목 (선택)', existing?.subject) + input('goal', '목표 분량 (선택)', existing?.goal)}
       ${input('date', '시작 날짜', date, 'date', true)}
-      ${event ? input('endDate', '종료 날짜', existing?.endDate || date, 'date', true) + '<div class="form-row">' + input('time', '시작 시간', existing?.time || '16:00', 'time') + input('end', '종료 시간', existing?.end || '17:00', 'time') + '</div>' + input('place', '장소', existing?.place) + input('note', '일정 설명', existing?.note) : ''}
+      ${event ? input('endDate', '일정 종료 날짜', existing?.endDate || date, 'date', true) + '<div class="form-row">' + input('time', '시작 시간', existing?.time || '16:00', 'time') + input('end', '종료 시간', existing?.end || '17:00', 'time') + '</div>' + input('place', '장소', existing?.place) + input('note', '일정 설명', existing?.note) : ''}
       ${event ? `<fieldset><legend>일정 대상</legend>${this.store.data.users.filter(user => user.active).map(user => `<label class="inline"><input type="checkbox" name="target" value="${h(user.uid)}" ${(existing?.targets || [this.selected]).includes(user.uid) ? 'checked' : ''} ${!this.admin && user.uid === this.store.user.uid ? 'disabled' : ''}>${h(user.name)}</label>`).join('')}</fieldset>` : ''}
       <div class="recurrence-fields" ${existing ? 'hidden' : ''}><label>반복<select name="repeat"><option value="none">반복 없음</option><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매월</option></select></label>
-      <div class="days-choice">${['일','월','화','수','목','금','토'].map((day,index) => `<label><input type="checkbox" name="weekday" value="${index}">${day}</label>`).join('')}</div>
+      <div class="days-choice" hidden>${['일','월','화','수','목','금','토'].map((day,index) => `<label><input type="checkbox" name="weekday" value="${index}">${day}</label>`).join('')}</div>
       <label>반복 종료 조건<select name="endMode"><option value="count">반복 횟수</option><option value="date">종료 날짜</option></select></label>
-      ${input('count', '반복 횟수', 8, 'number')}${input('until', '종료 날짜', date, 'date')}<p id="repeatSummary" class="editor-preview"></p></div>
+      ${input('count', '반복 횟수', 8, 'number')}${input('until', '반복 종료 날짜', date, 'date')}<p id="repeatSummary" class="editor-preview"></p></div>
       ${existing ? '<label>변경 범위<select name="scope"><option value="one">이 항목만</option><option value="future">이 항목 및 이후 반복 전체</option></select></label>' : ''}
       <p class="error-text" role="alert"></p><footer>${existing ? '<button type="button" id="deleteItem" class="danger">삭제/취소</button>' : ''}<button type="button" id="cancelEdit">취소</button><button class="primary">저장하기</button></footer></form>`;
     document.body.append(dialog);
@@ -154,19 +154,38 @@ export class Planner {
       form.until.value = oldRule.until || date;
       form.querySelectorAll('[name="weekday"]').forEach(input => input.checked = oldRule.weekdays.includes(Number(input.value)));
     }
-    if (existing) form.scope.onchange = () => {
-      dialog.querySelector('.recurrence-fields').hidden = form.scope.value !== 'future';
-      preview();
-    };
     const error = dialog.querySelector('.error-text');
-    const rule = () => ({ repeat: form.repeat.value, endMode: form.endMode.value, count: Number(form.count.value), until: form.until.value, weekdays: new FormData(form).getAll('weekday').map(Number) });
+    const editsSeries = () => !existing || form.scope.value === 'future';
+    const repeating = () => editsSeries() && form.repeat.value !== 'none';
+    const rule = () => ({ repeat: form.repeat.value, endMode: form.endMode.value, count: Number(form.count.value), until: form.until.value, weekdays: form.repeat.value === 'weekly' ? new FormData(form).getAll('weekday').map(Number) : [] });
+    const updateRepeatFields = () => {
+      dialog.querySelector('.recurrence-fields').hidden = !editsSeries();
+      dialog.querySelector('.days-choice').hidden = !repeating() || form.repeat.value !== 'weekly';
+      form.endMode.closest('label').hidden = !repeating();
+      form.count.closest('label').hidden = !repeating() || form.endMode.value !== 'count';
+      form.until.closest('label').hidden = !repeating() || form.endMode.value !== 'date';
+      dialog.querySelector('#repeatSummary').hidden = !repeating();
+      if (event) {
+        form.endDate.closest('label').hidden = repeating();
+        form.endDate.required = !repeating();
+      }
+    };
     const preview = () => {
+      updateRepeatFields();
+      if (!repeating()) return;
       try {
         const dates = recurrenceDates(form.date.value, rule());
         dialog.querySelector('#repeatSummary').textContent = `${dates.length}회 · 마지막 날짜 ${dates.at(-1)}`;
       } catch (err) { dialog.querySelector('#repeatSummary').textContent = err.message; }
     };
     form.addEventListener('input', preview);
+    form.repeat.addEventListener('change', () => {
+      if (event && repeating() && form.endDate.value > form.date.value && form.until.value <= form.date.value) {
+        form.endMode.value = 'date';
+        form.until.value = form.endDate.value;
+      }
+      preview();
+    });
     preview();
     dialog.addEventListener('close', () => dialog.remove());
     dialog.querySelector('#cancelEdit').onclick = () => dialog.close();
@@ -180,7 +199,7 @@ export class Planner {
         const fields = event ? { title: value.title.trim(), type: value.type, allDay: data.has('allDay'), time: value.time, end: value.end, place: value.place, note: value.note } :
           { title: value.title.trim(), subject: value.subject.trim(), goal: value.goal.trim() };
         if (!remove && !fields.title) throw new Error('제목을 입력해주세요.');
-        const span = event ? Math.round((parseDate(value.endDate) - parseDate(value.date)) / 86400000) : 0;
+        const span = event && !repeating() ? Math.round((parseDate(value.endDate) - parseDate(value.date)) / 86400000) : 0;
         if (!remove && event && (span < 0 || (!fields.allDay && (!fields.time || !fields.end || span === 0 && fields.end <= fields.time)))) throw new Error('일정 시작과 종료 시간을 확인해주세요.');
         if (!remove && existing && value.scope === 'future' && value.date < existing.date) throw new Error('이후 반복의 시작일은 선택한 발생일보다 빠를 수 없습니다.');
         if (!remove && !event && !this.admin && value.date < todayKey()) throw new Error('이전 날짜의 학습 계획은 변경할 수 없습니다.');

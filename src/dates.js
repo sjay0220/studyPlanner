@@ -35,6 +35,7 @@ export function recurrenceDates(start, rule) {
     if (result.length > 2000) throw new Error('한 번에 최대 2000회까지 등록할 수 있습니다.');
     date = addDays(date, 1);
   }
+  if (!result.length) throw new Error('선택한 기간에 해당하는 반복 날짜가 없습니다.');
   return result;
 }
 export function statistics(tasks, from, to) {
