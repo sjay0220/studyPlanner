@@ -112,7 +112,7 @@ service cloud.firestore {
     }
     function validStudy(data) {
       return data.title is string && data.title.size() > 0 && data.title.size() <= 200
-        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 100;
+        && data.subject is string && data.subject.size() <= 100;
     }
     function allowedNewStudy(data) {
       return active() && validCreator(data) && validStudy(data)

@@ -39,7 +39,7 @@ export class Planner {
   taskList(date) {
     const tasks = this.tasks.filter(task => task.date === date && !task.cancelled);
     return tasks.map(task => `<div class="task ${task.done ? 'done' : ''}"><input type="checkbox" data-done="${h(task.id)}" aria-label="${h(task.title)} 완료" ${task.done ? 'checked' : ''} ${this.writable ? '' : 'disabled'}>
-      <div class="task-copy"><div class="task-title"><span class="title">${h(task.title)}</span>${task.creatorRole === 'child' ? `<span class="badge">${task.creatorUid === this.store.user.uid ? '내 계획' : '자기 계획'}</span>` : ''}</div><small>${h(task.subject)} · ${h(task.goal)}</small><textarea class="note" rows="2" data-note="${h(task.id)}" placeholder="학습 메모" ${this.writable ? '' : 'readonly'}>${h(task.note)}</textarea></div>
+      <div class="task-copy"><div class="task-title"><span class="title">${h(task.title)}</span>${task.creatorRole === 'child' ? `<span class="badge">${task.creatorUid === this.store.user.uid ? '내 계획' : '자기 계획'}</span>` : ''}</div>${task.subject || task.goal ? `<small>${h([task.subject, task.goal].filter(Boolean).join(' · '))}</small>` : ''}<textarea class="note" rows="2" data-note="${h(task.id)}" placeholder="학습 메모" ${this.writable ? '' : 'readonly'}>${h(task.note)}</textarea></div>
       ${this.canEditTask(task) ? `<button class="task-edit" data-edit-task="${h(task.id)}">수정</button>` : ''}</div>`).join('') || empty('예정된 학습이 없어요.');
   }
   eventList(date) {
@@ -51,7 +51,7 @@ export class Planner {
       </div></div>`).join('') || empty('예정된 일정이 없어요.');
   }
   bars(tasks, from, to, field) {
-    const groups = Map.groupBy(tasks.filter(task => !task.cancelled && task.date >= from && task.date <= to && task.date <= todayKey()), task => task[field]);
+    const groups = Map.groupBy(tasks.filter(task => !task.cancelled && task.date >= from && task.date <= to && task.date <= todayKey()), task => field === 'subject' ? task.subject || '과목 미지정' : task[field]);
     return [...groups].map(([name, group]) => {
       const stat = statistics(group, from, to);
       return `<div class="bar-row"><span>${h(name)}</span><div class="bar"><div class="fill" style="width:${stat.percent}%"></div></div><strong>${stat.percent}%</strong><small class="bar-count">${stat.completed}/${stat.total}회</small></div>`;
@@ -134,7 +134,7 @@ export class Planner {
     const input = (name, label, value = '', type = 'text', required = false) => `<label>${label}<input name="${name}" type="${type}" value="${h(value)}" ${required ? 'required' : ''}></label>`;
     dialog.innerHTML = `<form class="add-form"><h2>${event ? '일정' : '학습 계획'} ${existing ? '수정' : '추가'}</h2>
       ${input('title', '제목', existing?.title, 'text', true)}
-      ${event ? `<label>일정 유형<select name="type">${(this.admin ? Object.keys(categoryColor) : ['가족']).map(type => `<option ${existing?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select></label><label class="inline"><input type="checkbox" name="allDay" ${existing?.allDay ? 'checked' : ''}> 종일 일정</label>` : input('subject', '과목', existing?.subject, 'text', true) + input('goal', '목표 분량', existing?.goal, 'text', true)}
+      ${event ? `<label>일정 유형<select name="type">${(this.admin ? Object.keys(categoryColor) : ['가족']).map(type => `<option ${existing?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select></label><label class="inline"><input type="checkbox" name="allDay" ${existing?.allDay ? 'checked' : ''}> 종일 일정</label>` : input('subject', '과목 (선택)', existing?.subject) + input('goal', '목표 분량 (선택)', existing?.goal)}
       ${input('date', '시작 날짜', date, 'date', true)}
       ${event ? input('endDate', '종료 날짜', existing?.endDate || date, 'date', true) + '<div class="form-row">' + input('time', '시작 시간', existing?.time || '16:00', 'time') + input('end', '종료 시간', existing?.end || '17:00', 'time') + '</div>' + input('place', '장소', existing?.place) + input('note', '일정 설명', existing?.note) : ''}
       ${event ? `<fieldset><legend>일정 대상</legend>${this.store.data.users.filter(user => user.active).map(user => `<label class="inline"><input type="checkbox" name="target" value="${h(user.uid)}" ${(existing?.targets || [this.selected]).includes(user.uid) ? 'checked' : ''} ${!this.admin && user.uid === this.store.user.uid ? 'disabled' : ''}>${h(user.name)}</label>`).join('')}</fieldset>` : ''}
