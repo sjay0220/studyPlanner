@@ -1,0 +1,77 @@
+# 우리 가족 Study Planner
+
+가족용 학습·일정 관리 웹 앱입니다. 기존 디자인 미리보기와 별도의 실행 앱으로 구성했습니다.
+
+## 설치 및 실행
+
+Node.js 및 npm을 설치한 뒤 프로젝트 폴더에서 실행합니다.
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+터미널에 표시된 주소(기본 http://localhost:5173)에 접속합니다. Firebase 설정이 없는 상태에서도 부모 및 아이 샘플 화면을 체험할 수 있습니다. 샘플 데이터는 브라우저 IndexedDB에 저장됩니다.
+
+오늘, 캘린더, 공부, 진행상황의 가족 선택 메뉴에서 다른 아이의 기록을 조회할 수 있습니다. 일반 회원은 본인 기록만 변경할 수 있으며 부모님 개인 기록은 조회할 수 없습니다. 관리자는 기존 아이별 관리 권한을 유지합니다. 일정 등록 시 사용하는 일정 설명과 오늘·캘린더에서 입력하는 발생 건별 메모는 따로 저장하며, 공유 일정의 메모는 대상 가족별로 관리합니다. 메모는 입력을 마치고 입력란을 벗어날 때 저장됩니다.
+
+```powershell
+npm.cmd run build
+npm.cmd run preview
+```
+
+## Firebase 설정
+
+1. Firebase 콘솔에서 Spark 요금제 프로젝트를 생성하고 웹 앱을 등록합니다.
+2. Authentication에서 이메일/비밀번호 로그인 방식을 활성화합니다.
+3. Cloud Firestore 데이터베이스를 생성합니다.
+4. `.env.example`을 `.env.local`로 복사하고 웹 앱 설정값을 입력합니다.
+5. 관리자 인증 계정을 콘솔에서 생성합니다. Firestore의 `users/{관리자 UID}`에 `name`(문자열), `role`(`admin`), `active`(true), `createdAt`(timestamp)을 등록합니다.
+6. 아이 인증 계정을 생성한 후 관리자 로그인 화면의 회원 관리에서 각각 UID와 표시 이름을 등록합니다.
+
+Firebase CLI를 설치하고 프로젝트를 연결한 뒤 규칙과 인덱스를 배포합니다.
+
+```powershell
+npx firebase-tools login
+npx firebase-tools use --add
+npx firebase-tools deploy --only firestore:rules,firestore:indexes
+```
+
+Firebase 연결은 실제 프로젝트 계정과 설정값이 필요한 단계입니다. 실사용 전 에뮬레이터에서 가족별 접근 권한과 쓰기 동작을 검증해야 합니다.
+
+현재 개발 상태는 웹 기능 초안을 샘플 데이터로 구동하는 단계입니다. 실제 Firebase 연동, Security Rules의 세부 권한 검증, 메시지 오프라인 저장·재시도 및 반복 변경의 경계 사례는 추가 검증과 보완이 필요합니다.
+
+## Firebase Emulator
+
+`.env.local`에 테스트 프로젝트 웹 설정 및 `VITE_FIREBASE_EMULATOR=true`를 입력합니다.
+
+```powershell
+npx firebase-tools emulators:start --only auth,firestore
+```
+
+Emulator UI(http://localhost:4000)에서 테스트 인증 계정과 관리자 사용자 문서를 만든 뒤 앱을 실행합니다.
+
+## 웹 배포
+
+Firebase 프로젝트 설정 및 통합 검증 후 빌드하여 Hosting에 배포합니다.
+
+```powershell
+npm.cmd run build
+npx firebase-tools deploy --only hosting
+```
+
+## Android 전환
+
+웹 기능 검증 후 Capacitor와 Android Studio로 APK를 생성하는 단계에서 진행합니다.
+
+```powershell
+npm.cmd install @capacitor/core @capacitor/android
+npm.cmd install -D @capacitor/cli
+npx cap init "Study Planner" "com.family.studyplanner" --web-dir dist
+npx cap add android
+npm.cmd run build
+npx cap sync android
+npx cap open android
+```
+
+Android Studio에서 테스트 기기 실행과 서명된 APK 생성 절차를 진행합니다. 홈 화면 위젯은 Android 개발 단계에서 추가합니다.
