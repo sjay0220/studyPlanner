@@ -5,13 +5,18 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:android:web": "vite build --base=./",
+    "android:sync": "npm run build:android:web && cap sync android",
+    "android:open": "cap open android"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@fullcalendar/core": "^6.1.22",
     "@fullcalendar/daygrid": "^6.1.22",
     "@fullcalendar/interaction": "^6.1.22",
@@ -19,5 +24,8 @@
     "@fullcalendar/timegrid": "^6.1.22",
     "firebase": "^13.5.1",
     "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
   }
 }

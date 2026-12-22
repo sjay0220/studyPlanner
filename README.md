@@ -62,18 +62,20 @@ npm.cmd run build
 npx firebase-tools deploy --only hosting
 ```
 
-## Android 전환
+## Android 앱과 APK
 
-웹 기능 검증 후 Capacitor와 Android Studio로 APK를 생성하는 단계에서 진행합니다.
+Android 앱은 기존 Android Studio에서 열 수 있는 Capacitor `android` 프로젝트를 사용합니다. 앱 ID는 `com.family.studyplanner`입니다. Android Studio에서 Gradle JDK로 설치되어 있는 JDK 21을 선택하고 Android SDK 36을 사용합니다.
+
+프로젝트 폴더에서 다음 명령을 실행해 웹 앱을 빌드하고 Android Studio 프로젝트와 동기화합니다.
 
 ```powershell
-npm.cmd install @capacitor/core @capacitor/android
-npm.cmd install -D @capacitor/cli
-npx cap init "Study Planner" "com.family.studyplanner" --web-dir dist
-npx cap add android
-npm.cmd run build
-npx cap sync android
-npx cap open android
+npm.cmd ci
+npm.cmd run android:sync
+npm.cmd run android:open
 ```
 
-Android Studio에서 테스트 기기 실행과 서명된 APK 생성 절차를 진행합니다. 홈 화면 위젯은 Android 개발 단계에서 추가합니다.
+Android Studio에서 `android` 프로젝트의 Gradle 동기화를 마친 다음, Build 메뉴의 Build APK(s)를 선택해 APK를 만듭니다. 기본 테스트 APK는 `android/app/build/outputs/apk/debug/app-debug.apk`에 생성됩니다. APK를 다시 만들 때 웹 앱 코드를 수정했다면 먼저 `npm.cmd run android:sync`를 실행합니다.
+
+웹 앱은 기존 GitHub Pages 작업을 통해 `main` 브랜치 push 후 Pages 사이트에 배포됩니다. 브라우저에서 사이트에 접속해 바로 사용할 수 있습니다. Android 설치 파일은 웹 페이지의 다운로드 파일로 게시하지 않습니다. APK를 만들려면 Android Studio의 Build 메뉴에서 Build APK(s)를 선택합니다. Google Play 배포에는 Android Studio에서 별도의 서명 키를 설정해 서명된 릴리스 APK 또는 AAB를 만들어야 합니다.
+
+Android 로그인에는 웹 앱과 동일한 Firebase Authentication 및 Firestore 프로젝트 설정을 사용합니다. GitHub Pages와 Actions 빌드에는 GitHub 저장소 Actions 변수 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 지정합니다. 로컬 Android 앱에는 `.env.local`의 값을 사용합니다. 앱의 아이콘, 출시용 서명 키와 스토어 등록 설정은 별도로 Android Studio에서 구성합니다. 홈 화면 위젯은 Android 네이티브 기능으로 추후 추가합니다.
