@@ -3,11 +3,13 @@ import { configured, login, logout, observeLogin, profile, registerChild, setMem
 import { Store, sampleData } from './store.js';
 import { Planner } from './planner.js';
 import { Messages } from './messages.js';
+import { Allowance } from './allowance.js';
 import { loginScreen, shell, membersView } from './ui.js';
 import { todayKey } from './dates.js';
+import { bindDateFields } from './date-input.js';
 
 const root = document.getElementById('app');
-let store, planner, messages, tab = 'today', selected, messageSelected, busy = false;
+let store, planner, messages, allowance, tab = 'today', selected, messageSelected, allowanceSelected, busy = false;
 let session = 0;
 const loginEmailKey = 'study-planner-last-login-email';
 const keepSignedInKey = 'study-planner-keep-signed-in';
@@ -67,8 +69,10 @@ async function start(user, demo) {
   const children = store.data.users.filter(item => item.role === 'child' && item.active);
   selected = user.role === 'admin' ? children[0]?.uid || '' : user.uid;
   messageSelected = children[0]?.uid || '';
+  allowanceSelected = children[0]?.uid || '';
   planner = new Planner(store, selected, render);
   messages = new Messages(store);
+  allowance = new Allowance(store);
   render();
 }
 function render() {
@@ -79,15 +83,19 @@ function render() {
   const family = store.data.users.filter(item => item.active && (admin || item.role === 'child'));
   if (!family.some(item => item.uid === selected)) selected = admin ? children[0]?.uid || store.user.uid : store.user.uid;
   if (!children.some(item => item.uid === messageSelected)) messageSelected = children[0]?.uid || '';
+  if (!children.some(item => item.uid === allowanceSelected)) allowanceSelected = children[0]?.uid || '';
   planner.selected = selected;
-  const viewSelected = tab === 'messages' && admin ? messageSelected : selected;
+  const privateTab = ['messages', 'allowance'].includes(tab);
+  const viewSelected = privateTab ? (admin ? (tab === 'messages' ? messageSelected : allowanceSelected) : store.user.uid) : selected;
   const status = store.demo ? '로컬 샘플 데이터' : store.data.pending.length ? '저장 대기 중 · ' + store.data.pending.length + '개 작업' + (store.data.syncError ? ' (재시도 필요)' : '') : '마지막 동기화 ' + new Date(store.data.syncedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' });
   let content;
   if (tab === 'members' && admin) content = membersView(store.data.users);
   else if (!viewSelected) content = '<section class="card"><h2>아이 회원을 등록해주세요.</h2><button class="primary" data-tab="members">회원 관리</button></section>';
   else if (tab === 'messages') content = messages.render(admin ? messageSelected : store.user.uid);
+  else if (tab === 'allowance') content = allowance.render(viewSelected);
   else content = planner.render(tab);
-  root.innerHTML = shell(store.user, tab, content, tab === 'messages' ? children : family, viewSelected, status, store.demo);
+  root.innerHTML = shell(store.user, tab, content, privateTab ? children : family, viewSelected, status, store.demo);
+  bindDateFields(root);
   if (store.data.conversations.some(conversation => messages.unread(conversation))) {
     root.querySelectorAll('[data-tab="messages"]').forEach(button => {
       const badge = document.createElement('span');
@@ -105,6 +113,15 @@ async function action(callback) {
 }
 root.addEventListener('click', event => {
   if (!store) return;
+  const allowanceRow = event.target.closest('tr[data-edit-allowance]');
+  if (allowanceRow && tab === 'allowance') {
+    if (!busy && allowance.edit(allowanceRow.dataset.editAllowance)) {
+      render();
+      document.getElementById('allowanceEditorHeading')?.focus({ preventScroll: true });
+      document.getElementById('allowanceEditor')?.scrollIntoView({ block: 'start' });
+    }
+    return;
+  }
   const button = event.target.closest('button');
   if (!button) return;
   const { dataset, id } = button;
@@ -157,6 +174,8 @@ root.addEventListener('click', event => {
   else if (dataset.editTask) planner.editor('task', store.data.studyTasks.find(item => item.id === dataset.editTask));
   else if (dataset.editEvent) planner.editor('event', store.data.events.find(item => item.id === dataset.editEvent));
   else if (id === 'olderMessages') action(() => messages.older(messageSelected));
+  else if (id === 'cancelAllowanceEdit' && !busy) { allowance.editId = null; render(); }
+  else if (dataset.deleteAllowance && tab === 'allowance' && !busy && confirm('이 용돈 기록을 삭제할까요?')) action(() => allowance.remove(dataset.deleteAllowance));
 });
 root.addEventListener('change', event => {
   if (!store) return;
@@ -167,12 +186,17 @@ root.addEventListener('change', event => {
     if (tab === 'messages') {
       if (store.user.role !== 'admin' || member.role !== 'child') return;
       messageSelected = member.uid;
+    } else if (tab === 'allowance') {
+      if (store.user.role !== 'admin' || member.role !== 'child') return;
+      allowanceSelected = member.uid;
     } else selected = member.uid;
     render();
     if (tab === 'messages') messages.markRead(messageSelected).then(() => { if (!busy) render(); }).catch(report);
   }
-  else if (input.id === 'studyDate') { planner.date = input.value; render(); }
+  else if (input.id === 'studyDate') { if (input.value) { planner.date = input.value; render(); } }
   else if (input.id === 'eventFilter') { planner.filter = input.value; render(); }
+  else if (input.id === 'allowanceMonth') { if (input.value) { allowance.month = input.value; allowance.editId = null; } render(); }
+  else if (input.id === 'allowanceType') allowance.changeType(input.value);
   else if (input.dataset.done) action(() => planner.updateTask(input.dataset.done, { done: input.checked }));
   else if (input.dataset.note) {
     const task = store.data.studyTasks.find(item => item.id === input.dataset.note);
@@ -200,6 +224,10 @@ root.addEventListener('submit', event => {
     event.preventDefault();
     const body = new FormData(form).get('body').trim();
     if (body) action(() => messages.send(messageSelected, body));
+  } else if (form.id === 'allowanceForm') {
+    event.preventDefault();
+    const fields = new FormData(form);
+    action(() => allowance.save(fields));
   }
 });
 window.addEventListener('online', () => {

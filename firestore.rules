@@ -63,17 +63,33 @@ service cloud.firestore {
     function validDate(date) {
       return date is string && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
+    function validEventType(data) {
+      return data.type is string && data.type.size() > 0 && data.type.size() <= 200;
+    }
     function validEvent(data) {
       return data.title is string && data.title.size() > 0 && data.title.size() <= 200
-        && data.type is string && data.targets is list && data.targets.size() > 0
+        && validEventType(data) && data.targets is list && data.targets.size() > 0
         && data.targets.hasOnly(get(/databases/$(database)/documents/family/active).data.uids)
         && validDate(data.date) && validDate(data.endDate) && data.endDate >= data.date
         && data.allDay is bool && data.time is string && data.end is string
         && data.place is string && data.note is string;
     }
     function childEvent(data) {
-      return author(data) && data.type == '가족'
-        && request.auth.uid in data.targets;
+      return author(data) && request.auth.uid in data.targets;
+    }
+    function childOwnEvent(data) {
+      return childEvent(data) && data.targets == [request.auth.uid];
+    }
+    function inheritedChildTargets(data) {
+      let series = get(/databases/$(database)/documents/eventSeries/$(data.seriesId)).data;
+      return childEvent(series) && series.targets == data.targets;
+    }
+    function childEventCreate(data) {
+      return childOwnEvent(data) || (childEvent(data) && data.seriesId is string && inheritedChildTargets(data));
+    }
+    function childEventUpdate() {
+      return childEvent(resource.data) && childEvent(request.resource.data)
+        && request.resource.data.targets == resource.data.targets;
     }
     function validOccurrenceNoteUpdate() {
       let notes = request.resource.data.get('occurrenceNotes', {});
@@ -92,22 +108,24 @@ service cloud.firestore {
       allow create: if active() && validEvent(request.resource.data)
         && request.resource.data.get('occurrenceNotes', {}) is map
         && request.resource.data.get('occurrenceNotes', {}).size() == 0
-        && (admin() || validCreator(request.resource.data) && childEvent(request.resource.data));
+        && (admin() || validCreator(request.resource.data) && childEventCreate(request.resource.data));
       allow update: if active() && (validOccurrenceNoteUpdate() ||
         immutableCreator() && validEvent(request.resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['occurrenceNotes'])
-        && (admin() || (childEvent(resource.data) && childEvent(request.resource.data))));
+        && (admin() || childEventUpdate()));
       allow delete: if admin() || childEvent(resource.data);
     }
     match /eventSeries/{id} {
       allow read: if admin() || author(resource.data);
       allow get: if active() && !exists(/databases/$(database)/documents/eventSeries/$(id));
       allow create: if active() && validCreator(request.resource.data)
+        && validEventType(request.resource.data)
         && request.resource.data.targets.hasOnly(get(/databases/$(database)/documents/family/active).data.uids)
-        && (admin() || childEvent(request.resource.data));
+        && (admin() || childOwnEvent(request.resource.data));
       allow update: if immutableCreator()
+        && validEventType(request.resource.data)
         && request.resource.data.targets.hasOnly(get(/databases/$(database)/documents/family/active).data.uids)
-        && (admin() || (childEvent(resource.data) && childEvent(request.resource.data)));
+        && (admin() || childEventUpdate());
       allow delete: if admin() || childEvent(resource.data);
     }
     function validStudy(data) {
@@ -159,6 +177,24 @@ service cloud.firestore {
         && (admin() || owner(resource.data) &&
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'note', 'completedAt'])
           || author(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','subject','goal','date','cancelled'])));
+    }
+    function validAllowance(data) {
+      return data.get('createdAt', 0) is int && data.get('createdAt', 0) >= 0
+        && data.childUid is string && validDate(data.date)
+        && data.amount is int && data.amount > 0 && data.amount <= 1000000000
+        && data.get('comment', '') is string && data.get('comment', '').size() <= 1000
+        && data.type in ['income', 'expense']
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 200;
+    }
+    match /allowances/{id} {
+      allow read: if admin() || owner(resource.data);
+      allow create: if owner(request.resource.data) && currentUser().role == 'child'
+        && validAllowance(request.resource.data);
+      allow update: if owner(resource.data) && currentUser().role == 'child'
+        && request.resource.data.childUid == resource.data.childUid
+        && request.resource.data.get('createdAt', 0) == resource.data.get('createdAt', 0)
+        && validAllowance(request.resource.data);
+      allow delete: if owner(resource.data) && currentUser().role == 'child';
     }
     function participant(data) {
       return active() && request.auth.uid in data.participants;

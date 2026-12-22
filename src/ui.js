@@ -3,7 +3,7 @@ export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char 
 }[char]));
 export const tabs = [
   ['today', '⌂', '오늘'], ['calendar', '▦', '캘린더'], ['study', '✓', '공부'],
-  ['progress', '▥', '진행상황'], ['messages', '✉', '메시지']
+  ['progress', '▥', '진행상황'], ['allowance', '₩', '용돈기입장'], ['messages', '✉', '메시지']
 ];
 export function navigation(active, isAdmin, mobile = false) {
   const entries = isAdmin ? [...tabs, ['members', '♙', '회원']] : tabs;
@@ -11,8 +11,9 @@ export function navigation(active, isAdmin, mobile = false) {
 }
 export function shell(user, active, content, family, selected, status, demo) {
   const admin = user.role === 'admin';
-  const showPicker = active !== 'members' && (active !== 'messages' || admin);
-  const picker = showPicker ? `<label class="child-picker">${active === 'messages' ? '아이 선택' : '가족 선택'} <select id="childPicker">${family.map(member => `<option value="${escapeHtml(member.uid)}" ${member.uid === selected ? 'selected' : ''}>${escapeHtml(member.name)}${member.uid === user.uid ? ' (나)' : ''}</option>`).join('')}</select></label>` : '';
+  const privateTab = ['messages', 'allowance'].includes(active);
+  const showPicker = active !== 'members' && (!privateTab || admin);
+  const picker = showPicker ? `<label class="child-picker">${privateTab ? '아이 선택' : '가족 선택'} <select id="childPicker">${family.map(member => `<option value="${escapeHtml(member.uid)}" ${member.uid === selected ? 'selected' : ''}>${escapeHtml(member.name)}${member.uid === user.uid ? ' (나)' : ''}</option>`).join('')}</select></label>` : '';
   return `<div class="app">
     <aside class="sidebar">
       <div class="brand"><span class="brand-icon">📖</span><div><strong>Study Planner</strong><small>우리 가족 공부 다이어리</small></div></div>

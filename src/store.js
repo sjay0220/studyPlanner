@@ -25,7 +25,7 @@ export function sampleData() {
       }
     }
   }
-  return { users, events, studyTasks: tasks, studyPlans: [], studyItems: [], eventSeries: [], conversations: [], messages: {}, pending: [], from: '0000-01-01', to: '9999-12-31' };
+  return { users, events, studyTasks: tasks, studyPlans: [], studyItems: [], eventSeries: [], conversations: [], messages: {}, allowances: [], pending: [], from: '0000-01-01', to: '9999-12-31' };
 }
 export class Store {
   constructor(user, demo) {
@@ -38,6 +38,7 @@ export class Store {
     this.data = await loadCache(this.key);
     if (this.demo) {
       this.data ||= sampleData();
+      this.data.allowances ||= [];
       await this.persist();
     } else {
       await this.sync();
@@ -71,20 +72,21 @@ export class Store {
       }
       return [...found.values()];
     };
-    const [events, studyTasks, studyPlans, studyItems, eventSeries, conversations] = await Promise.all([
+    const [events, studyTasks, studyPlans, studyItems, eventSeries, conversations, allowances] = await Promise.all([
       fetchChildren('events', 'targets', 'array-contains-any', eventRange),
       fetchChildren('studyTasks', 'childUid', 'in', range),
       fetchDocuments('studyPlans', own),
       fetchDocuments('studyItems', own),
       fetchDocuments('eventSeries', admin ? [] : [where('creatorUid', '==', user.uid)]),
-      fetchDocuments('conversations', [where('participants', 'array-contains', user.uid)])
+      fetchDocuments('conversations', [where('participants', 'array-contains', user.uid)]),
+      fetchDocuments('allowances', own)
     ]);
     if (admin) await initializeDirectory(users);
     const entries = await Promise.all(conversations.map(async conversation => [
       conversation.id, (await fetchDocuments('conversations/' + conversation.id + '/messages', [orderBy('sentAt', 'desc'), limit(50)])).reverse()
     ]));
     const pending = this.data?.pending || [];
-    this.data = { users, events, studyTasks, studyPlans, studyItems, eventSeries, conversations, messages: Object.fromEntries(entries), pending, from, to, syncedAt: Date.now() };
+    this.data = { users, events, studyTasks, studyPlans, studyItems, eventSeries, conversations, messages: Object.fromEntries(entries), allowances, pending, from, to, syncedAt: Date.now() };
     for (const group of pending) this.apply(group);
     await this.persist();
     await this.flush();

@@ -3,6 +3,7 @@ import { db, fetchDocuments } from './firebase.js';
 import { orderBy, limit, startAfter, Timestamp } from 'firebase/firestore';
 import { escapeHtml as h } from './ui.js';
 import { newId } from './store.js';
+import { displayTimestamp } from './dates.js';
 
 const millis = value => typeof value === 'number' ? value : value?.seconds * 1000 + value?.nanoseconds / 1000000 || 0;
 export class Messages {
@@ -18,7 +19,7 @@ export class Messages {
   render(selected) {
     const conversation = this.conversation(selected);
     const messages = this.store.data.messages[conversation?.id] || [];
-    return `<div class="panel-title"><h1>메시지</h1><p class="muted">가족과 나누는 이야기</p></div><section class="card"><div class="card-head"><h2>${this.store.user.role === 'admin' ? h(this.store.data.users.find(user => user.uid === selected)?.name || '아이') : '부모님'}</h2>${messages.length >= 50 ? '<button id="olderMessages" class="text-btn">이전 메시지</button>' : ''}</div><div class="chat">${messages.map(message => `<div class="bubble ${message.senderUid === this.store.user.uid ? 'mine' : ''}">${h(message.body)}<small>${new Date(millis(message.sentAt)).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</small></div>`).join('') || '<p class="empty">아직 메시지가 없어요.</p>'}</div><form id="messageForm" class="compose"><input name="body" required maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지"><button class="primary">보내기</button></form></section>`;
+    return `<div class="panel-title"><h1>메시지</h1><p class="muted">가족과 나누는 이야기</p></div><section class="card"><div class="card-head"><h2>${this.store.user.role === 'admin' ? h(this.store.data.users.find(user => user.uid === selected)?.name || '아이') : '부모님'}</h2>${messages.length >= 50 ? '<button id="olderMessages" class="text-btn">이전 메시지</button>' : ''}</div><div class="chat">${messages.map(message => `<div class="bubble ${message.senderUid === this.store.user.uid ? 'mine' : ''}">${h(message.body)}<small>${displayTimestamp(millis(message.sentAt))}</small></div>`).join('') || '<p class="empty">아직 메시지가 없어요.</p>'}</div><form id="messageForm" class="compose"><input name="body" required maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지"><button class="primary">보내기</button></form></section>`;
   }
   async send(selected, body) {
     const user = this.store.user;

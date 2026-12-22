@@ -13,9 +13,14 @@ export function addMonths(date, months) {
   value.setUTCMonth(value.getUTCMonth() + months);
   return dateKey(value);
 }
-export const prettyDate = date => new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long'
+export const displayDate = date => String(date || '').replaceAll('-', '/');
+export const weekdayLabel = date => new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'UTC', weekday: 'long'
 }).format(parseDate(date));
+export const prettyDate = date => `${displayDate(date)} (${weekdayLabel(date)})`;
+export const displayTimestamp = millis => displayDate(new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+}).format(new Date(millis)));
 export function recurrenceDates(start, rule) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(parseDate(start).getTime()) || dateKey(parseDate(start)) !== start) {
     throw new Error('시작 날짜를 확인해주세요.');

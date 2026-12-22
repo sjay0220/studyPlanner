@@ -39,6 +39,8 @@ npx firebase-tools deploy --only firestore:rules,firestore:indexes
 
 Firebase 연결은 실제 프로젝트 계정과 설정값이 필요한 단계입니다. 실사용 전 에뮬레이터에서 가족별 접근 권한과 쓰기 동작을 검증해야 합니다.
 
+일정 유형과 용돈 수입·지출 항목은 각각 `src/planner.js`, `src/allowance.js`의 선택값과 입력 검증에서 관리합니다. 항목을 추가하거나 이름을 변경할 때는 앱 코드만 수정하면 됩니다. Firestore 규칙은 로그인 및 역할 확인, 기록의 소유자·대상 검사와 필수 데이터 형식 및 금액 검증을 담당합니다. 접근 권한이나 데이터 구조의 필수 조건이 변경되는 경우 규칙도 검토하고 배포합니다.
+
 현재 개발 상태는 웹 기능 초안을 샘플 데이터로 구동하는 단계입니다. 실제 Firebase 연동, Security Rules의 세부 권한 검증, 메시지 오프라인 저장·재시도 및 반복 변경의 경계 사례는 추가 검증과 보완이 필요합니다.
 
 ## Firebase Emulator
